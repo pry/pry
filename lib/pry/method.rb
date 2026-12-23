@@ -415,9 +415,10 @@ class Pry
     # @return [Pry::Method, nil] The wrapped method that is called when you
     #   use "super" in the body of this method.
     def super(times = 1)
-      if @method.is_a?(UnboundMethod)
-        sup = super_using_ancestors(Pry::Method.instance_resolution_order(owner), times)
+      if @method
+        sup = times.times.reduce(@method) { |meth, _| meth && meth.super_method }
       else
+        # There is no method object to ask when the method has been undef'd.
         sup = super_using_ancestors(Pry::Method.resolution_order(receiver), times)
         sup &&= sup.bind(receiver)
       end
