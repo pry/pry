@@ -61,6 +61,12 @@ describe Pry::Ring do
         expect(ring[-3]).to eq(3)
       end
 
+      it "returns nil for indices outside the ring" do
+        expect(ring[3]).to be_nil
+        expect(ring[100]).to be_nil
+        expect(ring[-4]).to be_nil
+      end
+
       it "returns the first element when accessed through 0..0" do
         expect(ring[0..0]).to eq([3])
       end
