@@ -40,7 +40,7 @@ class Pry
         def format(mod, constants)
           constants.sort_by(&:downcase).map do |name|
             if Object.respond_to?(:deprecate_constant) &&
-               DEPRECATED_CONSTANTS.include?(name) &&
+               mod == Object && DEPRECATED_CONSTANTS.include?(name) &&
                !show_deprecated_constants?
               next
             end
@@ -68,7 +68,7 @@ class Pry
             else
               color(:unloaded_constant, name)
             end
-          end
+          end.compact
         end
       end
     end
