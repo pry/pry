@@ -6,7 +6,6 @@ describe Pry do
   end
 
   def error_count_from(code)
-    # +PRISM identifies the active parser even before the gem is loaded.
     if !Pry::Helpers::Platform.jruby? &&
        RUBY_DESCRIPTION.include?('+PRISM') &&
        Gem::Version.new(RUBY_VERSION) >= Gem::Version.new('3.4.0')
