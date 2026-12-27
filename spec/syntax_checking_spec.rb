@@ -6,8 +6,11 @@ describe Pry do
   end
 
   def error_count_from(code)
+    # +PRISM identifies the active parser even before the gem is loaded.
     if !Pry::Helpers::Platform.jruby? &&
-       defined?(Prism) && Gem::Version.new(RUBY_VERSION) >= Gem::Version.new('3.4.0')
+       RUBY_DESCRIPTION.include?('+PRISM') &&
+       Gem::Version.new(RUBY_VERSION) >= Gem::Version.new('3.4.0')
+      require 'prism'
       error_count = Prism.parse(code).errors.length
     else
       begin
@@ -49,7 +52,10 @@ describe Pry do
     ["o = Object.new.tap{ def o.render;", "'MEH'", "}"],
 
     # multiple syntax errors reported in one SyntaxException
-    ["puts {key: 'val'}.to_json"]
+    ["puts {key: 'val'}.to_json"],
+
+    # Prism reports both the missing `end` and the unexpected `}`.
+    ["foo { if true", "}"]
   ]
 
   if Gem::Version.new(RUBY_VERSION) <= Gem::Version.new('3.3.0')
