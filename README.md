@@ -459,7 +459,7 @@ In case you have a problem, question or a bug report, feel free to:
 License
 -------
 
-The project uses the MIT License. See LICENSE.md for details.
+The project uses the [MIT License](LICENSE).
 
 Contributors
 ------------
