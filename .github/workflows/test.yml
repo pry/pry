@@ -38,6 +38,7 @@ jobs:
           - 3.3
           - 3.4
           - "4.0"
+          - "4.1"
           - head
           - jruby-10.0
           # - jruby-head
