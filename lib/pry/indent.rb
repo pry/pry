@@ -267,6 +267,8 @@ class Pry
     # Ask Ruby about the header only. The method body may itself open a block.
     # An equals sign in a setter name or a default argument does not end the header.
     def endless_method?(tokens, index)
+      return false if Gem::Version.new(RUBY_VERSION) < Gem::Version.new('3.0')
+
       header = +'def'
       tokens.drop(index + 1).each do |text, kind|
         next unless text.is_a?(String)

@@ -467,7 +467,10 @@ class Pry
       all_methods_to_compare = owner.instance_methods | owner.private_instance_methods
       alias_list = all_methods_to_compare.combination(2).select do |pair|
         pair.include?(name) &&
-          owner.instance_method(pair.first) == owner.instance_method(pair.last)
+          same_definition?(
+            owner.instance_method(pair.first),
+            owner.instance_method(pair.last)
+          )
       end.flatten
       alias_list.delete(name)
 
@@ -517,6 +520,13 @@ class Pry
     end
 
     private
+
+    def same_definition?(method, other)
+      method == other ||
+        (Gem::Version.new(RUBY_VERSION) < Gem::Version.new('3.0') &&
+          method.original_name == other.original_name &&
+          method.source_location == other.source_location)
+    end
 
     # @return [YARD::CodeObjects::MethodObject]
     # @raise [CommandError] when the method can't be found or `pry-doc` isn't installed.
