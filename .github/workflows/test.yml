@@ -44,7 +44,7 @@ jobs:
           # - jruby-head
         exclude:
           - os: windows-latest
-            ruby: jruby-10.0.2.0
+            ruby: jruby-10.0
           - os: windows-latest
             ruby: "3.1"
           - os: windows-latest
