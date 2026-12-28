@@ -60,18 +60,11 @@ class Pry
         end
       end
 
-      # The class to search for methods.
-      # We only search classes, so if the search object is an
-      # instance, return its class. If no search object is given
-      # search `target_self`.
+      # Start at the singleton class for an instance so the search includes
+      # methods added with extend as well as those inherited from its class.
       def search_class
-        klass = if args[1]
-                  target.eval(args[1])
-                else
-                  target_self
-                end
-
-        klass.is_a?(Module) ? klass : klass.class
+        obj = args[1] ? target.eval(args[1]) : target_self
+        obj.is_a?(Module) ? obj : Pry::Method.singleton_class_of(obj)
       end
 
       # pretty-print a list of matching methods.
