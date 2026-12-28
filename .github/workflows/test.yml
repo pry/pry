@@ -39,7 +39,7 @@ jobs:
           - 3.4
           - "4.0"
           - head
-          - jruby-10.0.2.0
+          - jruby-10.0
           # - jruby-head
         exclude:
           - os: windows-latest
