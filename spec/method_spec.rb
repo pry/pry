@@ -607,6 +607,17 @@ describe Pry::Method do
       expect(aliases).to eq Set.new(%w[fress omnomnom])
     end
 
+    it 'should find aliases defined after a module is prepended to the owner' do
+      klass = Class.new do
+        prepend Module.new
+
+        def eat; end
+        alias_method :fress, :eat
+      end
+
+      expect(Pry::Method(klass.new.method(:eat)).aliases).to eq ['fress']
+    end
+
     it 'should return an empty Array if cannot find aliases' do
       meth = Pry::Method(@class.new.method(:eruct))
       expect(meth.aliases).to be_empty

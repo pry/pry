@@ -38,12 +38,13 @@ jobs:
           - 3.3
           - 3.4
           - "4.0"
+          - "4.1"
           - head
-          - jruby-10.0.2.0
+          - jruby-10.0
           # - jruby-head
         exclude:
           - os: windows-latest
-            ruby: jruby-10.0.2.0
+            ruby: jruby-10.0
           - os: windows-latest
             ruby: "3.1"
           - os: windows-latest

@@ -73,6 +73,14 @@ describe Pry::Indent do
     expect(@indent.indent("def value\n42\nend")).to eq "def value\n  42\nend"
   end
 
+  it 'does not load a parser on Rubies without endless methods' do
+    skip 'Ruby 3 and newer have endless methods' if RUBY_VERSION >= '3.0'
+
+    expect(@indent).not_to receive(:require)
+
+    expect(@indent.indent("def value(x = 1)\nx\nend")).to eq "def value(x = 1)\n  x\nend"
+  end
+
   it 'remembers when the optional Prism parser cannot be loaded' do
     expect(@indent).to receive(:require).with('prism').once.and_raise(LoadError)
     expect(@indent).to receive(:require).with('ripper').once.and_call_original
