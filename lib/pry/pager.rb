@@ -46,25 +46,27 @@ class Pry
 
     attr_reader :output
 
-    # Return an instance of the "best" available pager class --
-    # `SystemPager` if possible, `SimplePager` if `SystemPager` isn't
-    # available, and `NullPager` if the user has disabled paging. All
-    # pagers accept output with `#puts`, `#print`, `#write`, and `#<<`. You
-    # must call `#close` when you're done writing output to a pager, and
-    # you must rescue `Pry::Pager::StopPaging`. These requirements can be
-    # avoided by using `.open` instead.
+    # An external pager inherits file descriptor 1, even when the session
+    # writes to a different terminal. Keep those sessions in-process and
+    # write directly to non-interactive captures.
+    #
+    # All pagers accept output with `#puts`, `#print`, `#write`, and `#<<`.
+    # Use `#open` to close the pager and handle `Pry::Pager::StopPaging`.
     def best_available
-      if !pry_instance.config.pager
-        NullPager.new(pry_instance.output)
-      elsif !SystemPager.available? || Helpers::Platform.jruby?
-        SimplePager.new(pry_instance.output, pry_instance.input)
-      else
-        SystemPager.new(pry_instance.output)
+      out = pry_instance.output
+      return NullPager.new(out) unless pry_instance.config.pager
+
+      if out.respond_to?(:fileno) && out.fileno == 1
+        return SystemPager.new(out) if !Helpers::Platform.jruby? && SystemPager.available?
+      elsif !out.tty?
+        return NullPager.new(out)
       end
+
+      SimplePager.new(out, pry_instance.input)
     end
 
     # `NullPager` is a "pager" that actually just prints all output as it
-    # comes in. Used when `Pry.config.pager` is false.
+    # comes in. Used for captures and when paging is disabled.
     class NullPager
       def initialize(out)
         @out = out
@@ -97,7 +99,7 @@ class Pry
     end
 
     # `SimplePager` is a straightforward pure-Ruby pager. We use it on
-    # JRuby and when we can't find a usable external pager.
+    # JRuby, on other terminals and when no external pager is available.
     class SimplePager < NullPager
       def initialize(out, input = Pry.config.input)
         super(out)
@@ -116,10 +118,21 @@ class Pry
           @out.print "\e[0m"
           @out.print "<page break> --- Press enter to continue " \
                      "( q<enter> to break ) --- <page break>\n"
-          raise StopPaging if @input.readline("").chomp == "q"
+          answer = read_page_command
+          raise StopPaging if answer.nil? || answer.chomp == "q"
 
           @tracker.reset
         end
+      end
+
+      private
+
+      def read_page_command
+        # IO#readline("") reads a paragraph. Only pass an empty prompt
+        # to backends requiring one, as in REPL#read_line.
+        @input.method(:readline).arity == 1 ? @input.readline("") : @input.readline
+      rescue EOFError
+        nil
       end
     end
 
