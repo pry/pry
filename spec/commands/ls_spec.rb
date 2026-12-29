@@ -215,6 +215,15 @@ describe "ls" do
         .to match(/BARGHL/)
     end
 
+    it "should show a module's own constants named like a deprecated one" do
+      expect(pry_eval("class TempFoo6; TimeoutError = 1; end", "ls TempFoo6"))
+        .to match(/TimeoutError/)
+    end
+
+    it "should show the constants next to a hidden deprecated one" do
+      expect(pry_eval("ls -c -G ^D[ai]")).to match(/Dir/)
+    end
+
     it "should not show constants defined on parent modules by default" do
       output = pry_eval(
         "class TempFoo2; LHGRAB = 1; end; " \
