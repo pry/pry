@@ -57,7 +57,9 @@ class Pry
     def [](index)
       @mutex.synchronize do
         return @buffer[index] if count <= max_size
-        return @buffer[(count + index) % max_size] if index.is_a?(Integer)
+        if index.is_a?(Integer) && index.between?(-max_size, max_size - 1)
+          return @buffer[(count + index) % max_size]
+        end
 
         transpose_buffer_tail[index]
       end
