@@ -57,7 +57,7 @@ class Pry
       def find_end_index(lines)
         return end_line if end_line < 0
 
-        (lines.index { |loc| loc.lineno > end_line } || 0) - 1
+        lines.rindex { |loc| loc.lineno <= end_line } || (-lines.length - 1)
       end
 
       # For example, if the range is 4..10, then `start_line` would be equal to

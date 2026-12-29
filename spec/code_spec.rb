@@ -259,6 +259,15 @@ RSpec.describe Pry::Code do
         expect(subject.between(2..3).lines).to eq(%W[2\n 3\n])
       end
     end
+
+    context "when the range ends before the first line" do
+      subject { described_class.new(%W[a\n b\n c\n], 10) }
+
+      it "returns no lines" do
+        expect(subject.between(1, 5).lines).to eq([])
+        expect(subject.between(1..9).lines).to eq([])
+      end
+    end
   end
 
   describe "#take_lines" do
