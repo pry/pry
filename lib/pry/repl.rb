@@ -35,7 +35,14 @@ class Pry
     #   thrown with it.
     def start
       prologue
-      Pry::InputLock.for(:all).with_ownership { repl }
+      Pry::InputLock.for(:all).with_ownership do
+        history = Pry.history
+        if history.respond_to?(:with_input_history)
+          history.with_input_history { repl }
+        else
+          repl
+        end
+      end
     ensure
       epilogue
     end

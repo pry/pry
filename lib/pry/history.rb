@@ -28,11 +28,39 @@ class Pry
 
     def initialize(options = {})
       @history = options[:history] || []
+      @input_history = options[:input_history]
+      @session_lock = Mutex.new
+      @sessions = 0
       @history_line_count = @history.count
       @file_path = options[:file_path]
       @original_lines = 0
       @loader = method(:read_from_file)
       @saver = method(:save_to_file)
+    end
+
+    # Readline and Reline share a history buffer with the host console.
+    # Nested and overlapping sessions use the same Pry history. Only the
+    # last session to leave should restore the host's entries.
+    # @api private
+    def with_input_history
+      return yield unless @input_history
+
+      @session_lock.synchronize do
+        use_input_history if @sessions.zero?
+        @sessions += 1
+      end
+
+      begin
+        yield
+      ensure
+        @session_lock.synchronize do
+          @sessions -= 1
+          if @sessions.zero?
+            @history = @input_history.to_a.dup
+            restore_input_history
+          end
+        end
+      end
     end
 
     # Load the input history using `History.loader`.
@@ -97,6 +125,33 @@ class Pry
     end
 
     private
+
+    def use_input_history
+      @host_history = @input_history.to_a.dup
+      begin
+        copy_to_input(@history)
+        @history = @input_history
+      ensure
+        # A line rejected by the editor must not cost the host its history.
+        restore_input_history unless @history.equal?(@input_history)
+      end
+    end
+
+    def restore_input_history
+      # Reline can truncate entries on insertion if history-size changed.
+      # GNU Readline only exposes clear and append.
+      if @input_history.respond_to?(:replace)
+        @input_history.replace(@host_history)
+      else
+        copy_to_input(@host_history)
+      end
+      @host_history = nil
+    end
+
+    def copy_to_input(lines)
+      @input_history.clear
+      lines.each { |line| @input_history << line }
+    end
 
     # Check if the line match any option in the histignore
     # [Pry.config.history_ignorelist]

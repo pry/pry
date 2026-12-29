@@ -197,7 +197,7 @@ class Pry
         history_ignorelist: [],
         history: MemoizedValue.new do
           if defined?(input::HISTORY)
-            Pry::History.new(history: input::HISTORY)
+            Pry::History.new(input_history: input::HISTORY)
           else
             Pry::History.new
           end

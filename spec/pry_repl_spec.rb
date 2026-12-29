@@ -1,6 +1,74 @@
 # frozen_string_literal: true
 
 describe Pry::REPL do
+  describe "sharing a line editor with another console" do
+    let(:editor) { Module.new }
+    let(:lines) { ['host'] }
+    let(:snapshots) { [] }
+
+    before do
+      editor.const_set(:HISTORY, lines)
+      Pry.config = Pry::Config.new.merge!(
+        input: editor, output: StringIO.new, quiet: true, history_save: false
+      )
+      Pry.history.loader = proc { |&add| add.call("saved\n") }
+      Pry.load_history
+    end
+
+    def run_session(*commands)
+      seen = snapshots
+      editor.define_singleton_method(:readline) do
+        seen << self::HISTORY.dup
+        commands.shift
+      end
+      Pry::REPL.start({})
+    end
+
+    it "loads Pry history without changing the host's history" do
+      expect(lines).to eq(['host'])
+      expect(Pry.history.to_a).to eq(['saved'])
+      expect(Pry.history.session_line_count).to eq(0)
+    end
+
+    it "keeps both histories across repeated sessions" do
+      run_session('1 + 2', 'exit')
+      expect(lines).to eq(['host'])
+      lines << 'between sessions'
+      run_session('3 + 4', 'exit')
+
+      expect(snapshots.first).to eq(['saved'])
+      expect(snapshots[2]).to eq(['saved', '1 + 2', 'exit'])
+      expect(snapshots.last).to eq(['saved', '1 + 2', 'exit', '3 + 4'])
+      expect(lines).to eq(['host', 'between sessions'])
+      expect(Pry.history.session_line_count).to eq(4)
+    end
+
+    it "shares the current history with nested sessions" do
+      run_session('Pry::REPL.start({})', '42', 'exit', 'exit')
+      expect(snapshots.last).to eq(['saved', 'Pry::REPL.start({})', '42', 'exit'])
+      expect(lines).to eq(['host'])
+    end
+
+    it "clears only Pry's history" do
+      run_session('hist --clear', 'exit')
+      expect(snapshots.last).to be_empty
+      expect(Pry.history.to_a).to eq(['exit'])
+      expect(lines).to eq(['host'])
+    end
+
+    it "restores the host history if the editor rejects a saved entry" do
+      allow(lines).to receive(:<<).and_raise(ArgumentError)
+      expect { run_session('exit') }.to raise_error(ArgumentError)
+      expect(lines).to eq(['host'])
+    end
+
+    it "restores the host history when an exception leaves the session" do
+      expect { run_session("raise-up 'oops'") }.to raise_error(RuntimeError, 'oops')
+      expect(lines).to eq(['host'])
+      expect(Pry.history.to_a).to eq(['saved', "raise-up 'oops'"])
+    end
+  end
+
   it "should let you run commands in the middle of multiline expressions" do
     ReplTester.start do
       input  'def a'
