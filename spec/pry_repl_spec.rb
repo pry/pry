@@ -117,6 +117,12 @@ describe Pry::REPL do
     end
   end
 
+  it "recognizes a complete expression in the input encoding" do
+    repl = described_class.new(Pry.new)
+    expression = "'ä'".encode(Encoding::ISO_8859_1)
+    expect(repl.send(:complete_expression?, expression)).to be(true)
+  end
+
   describe "#piping?" do
     it "returns false when $stdout is a non-IO object" do
       repl = described_class.new(Pry.new, {})
