@@ -286,7 +286,7 @@ class Pry
 
     def complete_expression?(multiline_input)
       if prism_available?
-        lex = Prism.lex(multiline_input)
+        lex = Prism.lex(multiline_input, encoding: multiline_input.encoding)
 
         errors = lex.errors
         return true if errors.empty?
