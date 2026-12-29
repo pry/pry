@@ -64,6 +64,68 @@ describe "commands" do
       expect(t.last_output).to match(/testing hello baby duck/)
     end
 
+    it 'should pass quoted arguments to original without splitting them' do
+      set = Pry::CommandSet.new do
+        command "test-command" do |*args|
+          output.puts args.inspect
+        end
+        alias_command "test-alias", "test-command"
+      end
+
+      t = pry_tester(commands: set)
+
+      t.process_command "test-alias 'hello baby' duck"
+      expect(t.last_output).to eq(%(["hello baby", "duck"]\n))
+    end
+
+    it 'should pass quoted option values to original' do
+      set = Pry::CommandSet.new do
+        create_command "test-command" do
+          def options(opt)
+            opt.on :g, :grep, 'Pattern', argument: true
+          end
+
+          def process(*args)
+            output.puts [opts[:grep], args].inspect
+          end
+        end
+        alias_command "test-alias", "test-command"
+      end
+
+      t = pry_tester(commands: set)
+
+      t.process_command "test-alias --grep 'hello baby' duck"
+      expect(t.last_output).to eq(%(["hello baby", ["duck"]]\n))
+    end
+
+    it 'should pass quoted arguments to original with additional parameters' do
+      set = Pry::CommandSet.new do
+        command "test-command" do |*args|
+          output.puts args.inspect
+        end
+        alias_command "test-alias", "test-command -M"
+      end
+
+      t = pry_tester(commands: set)
+
+      t.process_command "test-alias 'hello baby' duck"
+      expect(t.last_output).to eq(%(["-M", "hello baby", "duck"]\n))
+    end
+
+    it 'should pass regex captures and quoted arguments to original' do
+      set = Pry::CommandSet.new do
+        command "test-command" do |*args|
+          output.puts args.inspect
+        end
+        alias_command(/test-alias-(\w+)/, "test-command")
+      end
+
+      t = pry_tester(commands: set)
+
+      t.process_command "test-alias-ducky 'hello baby' duck"
+      expect(t.last_output).to eq(%(["ducky", "hello baby", "duck"]\n))
+    end
+
     it 'should pass option arguments to original' do
       set = Pry::CommandSet.new do
         import Pry::Commands

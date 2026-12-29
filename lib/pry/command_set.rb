@@ -199,8 +199,10 @@ class Pry
       # ensure default description is used if desc is nil
       desc = options.delete(:desc).to_s
 
-      c = block_command match, desc, options do |*args|
-        run action, *args
+      # Pass the raw argument string so that the original command parses it
+      # only once (e.g. Shellwords would otherwise split quoted arguments).
+      c = block_command match, desc, options do
+        run action, *captures, arg_string
       end
 
       # TODO: untested. What's this about?
