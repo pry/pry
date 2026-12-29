@@ -269,6 +269,20 @@ describe "show-source" do # rubocop:disable Metrics/BlockLength
       expect(pry_eval(binding, "show-source --super o.foo")).to match(/:super_wibble/)
     end
 
+    it "finds the method that a prepended module overrides" do
+      Foo.prepend(
+        Module.new do
+          def foo(*_bars)
+            :prepended_wibble
+          end
+        end
+      )
+
+      expect(pry_eval("show-source Foo.new.foo")).to match(/:prepended_wibble/)
+      expect(pry_eval("show-source --super Foo.new.foo")).to match(/:super_wibble/)
+      expect(pry_eval("show-source --super Foo#foo")).to match(/:super_wibble/)
+    end
+
     it "finds super methods without explicit method argument" do
       o = Foo.new
       def o.foo(*bars)

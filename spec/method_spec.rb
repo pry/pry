@@ -303,6 +303,43 @@ describe Pry::Method do
       expect(zuper.owner).to eq m
       expect(zuper.super.owner).to eq a
     end
+
+    it 'finds the methods that prepended modules override' do
+      m1 = Module.new { def rar; super; end }
+      m2 = Module.new { def rar; super; end }
+      a = Class.new { def rar; 4; end }
+      b = Class.new(a) { def rar; super; end }
+      b.prepend(m1, m2)
+
+      [b.new.method(:rar), b.instance_method(:rar)].each do |meth|
+        chain = (0..4).map { |times| Pry::Method(meth).super(times) }
+        expect(chain.map { |sup| sup && sup.owner }).to eq [m1, m2, b, a, nil]
+      end
+    end
+
+    it 'finds the class method that a prepended module overrides' do
+      m = Module.new { def rar; super; end }
+      a = Class.new { def self.rar; 4; end }
+      a.singleton_class.prepend(m)
+
+      zuper = Pry::Method(a.method(:rar)).super
+      expect(zuper.owner).to eq a.singleton_class
+      expect(zuper.super).to eq nil
+    end
+
+    it "finds the super method of a method that has been undef'd" do
+      a = Class.new { def rar; 4; end }
+      b = Class.new(a) do
+        def rar
+          self.class.send(:undef_method, :rar)
+          Pry::Method.from_binding(binding)
+        end
+      end
+
+      meth = b.new.rar
+      expect(meth).to be_undefined
+      expect(meth.super.owner).to eq a
+    end
   end
 
   describe 'all_from_class' do
