@@ -1,7 +1,76 @@
 # frozen_string_literal: true
 
 describe "Pry::Pager" do
+  describe "paging on the configured output" do
+    let(:output) { StringIO.new }
+    let(:input) { StringIO.new("\nq\nnext command\n") }
+    let(:session) { Pry.new(output: output, input: input, pager: true) }
+
+    before do
+      allow(Pry::Pager::SystemPager).to receive(:available?).and_return(true)
+      allow(Pry::Helpers::Platform).to receive(:jruby?).and_return(false)
+    end
+
+    it "keeps page breaks and commands on a separate terminal" do
+      allow(output).to receive(:tty?).and_return(true)
+      allow(output).to receive(:fileno).and_return(7)
+      stream = session.output
+      allow(stream).to receive(:height).and_return(5)
+      allow(session).to receive(:output).and_return(stream)
+      expect(IO).not_to receive(:popen)
+
+      session.pager.page("one\ntwo\nthree\nfour\nfive\n")
+
+      expect(output.string).to include("one\ntwo\n", "three\nfour\n")
+      expect(output.string.scan("Press enter").size).to eq(2)
+      expect(output.string).not_to include("five")
+      expect(input.read).to eq("next command\n")
+    end
+
+    it "writes long captures without starting a pager or reading input" do
+      text = "a line\n" * 100
+      expect(IO).not_to receive(:popen)
+
+      session.pager.page(text)
+
+      expect(output.string).to eq(text)
+      expect(input.pos).to eq(0)
+    end
+
+    it "still uses an available system pager on standard output" do
+      allow(output).to receive(:fileno).and_return(1)
+      session.pager.open do |pager|
+        expect(pager).to be_a(Pry::Pager::SystemPager)
+      end
+    end
+
+    it "keeps the built-in pager on JRuby even with a system pager installed" do
+      allow(output).to receive(:fileno).and_return(1)
+      allow(Pry::Helpers::Platform).to receive(:jruby?).and_return(true)
+      session.pager.open do |pager|
+        expect(pager).to be_a(Pry::Pager::SimplePager)
+      end
+    end
+
+    it "honours disabled paging on a separate terminal" do
+      allow(output).to receive(:tty?).and_return(true)
+      session.config.pager = false
+      session.pager.open do |pager|
+        expect(pager).to be_an_instance_of(Pry::Pager::NullPager)
+      end
+    end
+  end
+
   describe "SimplePager" do
+    it "stops paging when the terminal input reaches EOF" do
+      stream = StringIO.new
+      allow(stream).to receive(:height).and_return(4)
+      allow(stream).to receive(:width).and_return(80)
+      pager = Pry::Pager::SimplePager.new(stream, StringIO.new)
+
+      expect { pager.write("line\n") }.to raise_error(Pry::Pager::StopPaging)
+    end
+
     it "uses the Pry instance's input backend at page breaks" do
       input = Class.new do
         attr_reader :prompts
@@ -17,6 +86,10 @@ describe "Pry::Pager" do
       end.new
 
       output = Class.new do
+        def fileno
+          1
+        end
+
         def height
           4
         end
