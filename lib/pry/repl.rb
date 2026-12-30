@@ -218,17 +218,57 @@ class Pry
 
     def input_readmultiline(*args)
       Pry::InputLock.for(:all).interruptible_region do
-        input.readmultiline(*args) do |multiline_input|
-          Pry.commands.find_command(multiline_input) ||
-            (complete_expression?(multiline_input) && !Reline::IOGate.in_pasting?)
+        restore_terminal_on_interrupt do
+          input.readmultiline(*args) do |multiline_input|
+            Pry.commands.find_command(multiline_input) ||
+              (complete_expression?(multiline_input) && !Reline::IOGate.in_pasting?)
+          end
         end
       end
     end
 
     def input_readline(*args)
       Pry::InputLock.for(:all).interruptible_region do
-        input.readline(*args)
+        restore_terminal_on_interrupt { input.readline(*args) }
       end
+    end
+
+    # While a line is being read, the terminal doesn't echo what the user types.
+    # If the program being debugged traps INT and its handler calls `exit!` (like
+    # RSpec does), nobody restores the terminal. Run such handlers with the
+    # terminal in its original mode, and go back to editing if they return.
+    def restore_terminal_on_interrupt
+      return yield unless terminal_mode_available?
+
+      original_mode = $stdin.console_mode
+      reading = true
+      handler = nil
+      wrapper = proc do |signal|
+        editing_mode = $stdin.console_mode
+        $stdin.console_mode = original_mode
+        begin
+          handler.call(signal)
+        ensure
+          # The line may have been finished by another thread in the meantime.
+          $stdin.console_mode = editing_mode if reading
+        end
+      end
+      handler = trap('INT', wrapper)
+      trap('INT', handler) unless handler.respond_to?(:call)
+
+      begin
+        yield
+      ensure
+        reading = false
+        current = trap('INT', handler)
+        # Keep the handler if the program has replaced it while we were reading.
+        trap('INT', current) unless current.equal?(wrapper)
+      end
+    end
+
+    def terminal_mode_available?
+      require 'io/console'
+      $stdin.respond_to?(:console_mode) && !$stdin.closed? && $stdin.tty?
     end
 
     def input_multiline?
