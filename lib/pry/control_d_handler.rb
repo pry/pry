@@ -14,6 +14,7 @@ class Pry
         # Clear input buffer.
         pry_instance.eval_string = ''
       elsif pry_instance.binding_stack.one?
+        refresh_results(pry_instance)
         pry_instance.binding_stack.clear
         throw(:breakout)
       else
@@ -24,5 +25,19 @@ class Pry
         pry_instance.binding_stack.pop
       end
     end
+
+    # EOF skips the usual refresh before the next command. Closures such
+    # as END blocks can still read the results after the session ends.
+    def self.refresh_results(pry_instance)
+      return if pry_instance.output_ring.count <= 1 # Only the initial nil.
+
+      custom = pry_instance.extra_sticky_locals
+      pry_instance.sticky_locals.slice(:_, :__).each do |name, value|
+        next if custom.key?(name) || custom.key?(name.to_s)
+
+        pry_instance.inject_local(name, value, pry_instance.current_binding)
+      end
+    end
+    private_class_method :refresh_results
   end
 end
