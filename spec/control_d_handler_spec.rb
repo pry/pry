@@ -22,6 +22,36 @@ RSpec.describe Pry::ControlDHandler do
       end
     end
 
+    it "leaves the last two results available to closures after EOF" do
+      pry_instance.eval('proc { [_, __] };')
+      results = pry_instance.last_result
+      pry_instance.eval('1;')
+      pry_instance.eval('2;')
+
+      expect(pry_instance.eval(nil)).to be(false)
+      expect(results.call).to eq([2, 1])
+    end
+
+    it "does not run custom sticky locals again on EOF" do
+      calls = 0
+      pry_instance.add_sticky_local(:_) { calls += 1 }
+      pry_instance.add_sticky_local('__') { :custom }
+      pry_instance.eval('42;')
+      target = pry_instance.current_binding
+
+      expect { pry_instance.eval(nil) }.not_to(change { calls })
+      expect(target.local_variable_get(:_)).to eq(calls)
+      expect(target.local_variable_get(:__)).to eq(:custom)
+    end
+
+    it "leaves the binding alone on EOF before any input" do
+      target = pry_instance.current_binding
+      target.local_variable_set(:_, :original)
+
+      pry_instance.eval(nil)
+      expect(target.local_variable_get(:_)).to eq(:original)
+    end
+
     it "throws :breakout" do
       expect { described_class.default(pry_instance) }
         .to throw_symbol(:breakout)
