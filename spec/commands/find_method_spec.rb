@@ -2,6 +2,10 @@
 
 describe "find-method" do
   MyKlass = Class.new do
+    def self.make_tea
+      new
+    end
+
     def hello
       "timothy"
     end
@@ -28,6 +32,18 @@ describe "find-method" do
   let(:extended) { MyKlass.new.extend(FindMethodMixin) }
 
   describe "find matching methods by name regex (-n option)" do
+    it "searches top-level constants from the main object" do
+      expect(pry_eval(TOPLEVEL_BINDING, "find-method sqrt")).to include(
+        "Integer.sqrt", "Math.sqrt"
+      )
+    end
+
+    it "finds class methods when searching an extended instance" do
+      expect(pry_eval(binding, "find-method make_tea extended")).to include(
+        "MyKlass.make_tea"
+      )
+    end
+
     it "should find a method by regex" do
       expect(pry_eval(binding, "find-method hell MyKlass")).to match(
         /MyKlass.*?hello/m
