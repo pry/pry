@@ -36,9 +36,9 @@ class Pry
       def process
         return if args.empty?
 
-        klass = search_class
+        obj = args[1] ? target.eval(args[1]) : target_self
 
-        matches = opts.content? ? content_search(klass) : name_search(klass)
+        matches = opts.content? ? content_search(obj) : name_search(obj)
         show_search_results(matches)
       end
 
@@ -58,20 +58,6 @@ class Pry
         else
           print_matches(matches)
         end
-      end
-
-      # The class to search for methods.
-      # We only search classes, so if the search object is an
-      # instance, return its class. If no search object is given
-      # search `target_self`.
-      def search_class
-        klass = if args[1]
-                  target.eval(args[1])
-                else
-                  target_self
-                end
-
-        klass.is_a?(Module) ? klass : klass.class
       end
 
       # pretty-print a list of matching methods.
@@ -142,17 +128,23 @@ class Pry
 
       # Gather all the methods in a namespace that pass the given block.
       #
-      # @param [Module] namespace The namespace in which to search.
+      # @param [Object] obj The object or namespace in which to search.
       # @yieldparam [Method] method The method to test
       # @yieldreturn [Boolean]
       # @return [Array<Method>]
       #
-      def search_all_methods(namespace)
+      def search_all_methods(obj)
         done = Hash.new { |h, k| h[k] = {} }
         matches = []
+        namespace = obj.is_a?(Module) ? obj : obj.class
 
         recurse_namespace(namespace) do |klass|
           methods = Pry::Method.all_from_class(klass) + Pry::Method.all_from_obj(klass)
+          # Search extensions on the receiver while keeping its class as the namespace.
+          if klass.equal?(namespace) && !obj.equal?(namespace)
+            methods.concat(Pry::Method.all_from_obj(obj))
+          end
+
           methods.each do |method|
             next if done[method.owner][method.name]
 
@@ -168,7 +160,7 @@ class Pry
       # Search for all methods with a name that matches the given regex
       # within a namespace.
       #
-      # @param [Module] namespace The namespace to search
+      # @param [Object] namespace The object or namespace to search
       # @return [Array<Method>]
       #
       def name_search(namespace)
@@ -180,7 +172,7 @@ class Pry
       # Search for all methods who's implementation matches the given regex
       # within a namespace.
       #
-      # @param [Module] namespace The namespace to search
+      # @param [Object] namespace The object or namespace to search
       # @return [Array<Method>]
       #
       def content_search(namespace)
